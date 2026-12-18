@@ -34,7 +34,7 @@ class EmbeddingTaskType(StrEnum):
     RETRIEVAL_QUERY = "RETRIEVAL_QUERY"
 
 
-def embed(texts: str, task_type: EmbeddingTaskType) -> list[list[float]]:
+def embed(texts: str, task_type: EmbeddingTaskType) -> list[float]:
     with genai.Client(api_key=os.environ["GEMINI_API_KEY"]) as client:
         response = client.models.embed_content(
             model=EMBEDDING_MODEL,
