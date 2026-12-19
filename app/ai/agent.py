@@ -8,6 +8,7 @@ from app.ai.prompts import AGENT_SYSTEM_PROMPT
 from app.db.session import SessionLocal
 from app.repositories.support_tickets import save_ticket
 from app.schemas.ask import AgentResponse
+from app.services.billing import read_payment_history, read_subscription
 from app.services.knowledge import get_context
 
 memory_saver = InMemorySaver()
@@ -26,18 +27,13 @@ def search_base(question: str):
 @tool
 def get_subscription():
     """Возвращает тариф, статус подписки и идентификатор платёжного аккаунта"""
-    return {"status": "active", "plan": "Pro", "billing_id": demo_billing}
+    return read_subscription()
 
 
 @tool
 def get_payment_history(billing_id: str):
     """Возвращает платежи для billing_account_id из результата get_subscription"""
-    if billing_id != demo_billing:
-        return "Account not found"
-    return [
-        {"date": "2026-11-15", "amount": 1490, "status": "paid"},
-        {"date": "2026-10-15", "amount": 1490, "status": "paid"},
-    ]
+    return read_payment_history(billing_id)
 
 
 @tool

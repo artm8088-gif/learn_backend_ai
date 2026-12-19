@@ -5,9 +5,10 @@ from langchain.chat_models import BaseChatModel
 from sqlalchemy.orm import Session
 
 from app.ai.agent import build_agent
+from app.ai.agent_graph import build_workflow
 from app.ai.llm import get_llm
 from app.db.session import get_db
-from app.schemas.ask import AgentRequest, ChatRequest
+from app.schemas.ask import AgentRequest, ChatRequest, WorkflowResponse
 from app.services.chat import answer
 
 router = APIRouter()
@@ -39,3 +40,15 @@ def ask_agent(
     )
 
     return result["structured_response"]
+
+
+@router.post("/workflow")
+def ask_agent_graph(
+    payload: ChatRequest,
+    llm: Annotated[BaseChatModel, Depends(get_llm)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    graph_builder = build_workflow(db, llm)
+    print(graph_builder.get_graph().draw_mermaid())
+    result = graph_builder.invoke({"question": payload.question})
+    return WorkflowResponse(answer=result["answer"], category=result["category"])

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.ai.agent_graph import Category
+
 
 class ChatRequest(BaseModel):
     question: str
@@ -19,3 +21,8 @@ class AgentRequest(BaseModel):
 class AgentResponse(BaseModel):
     answer: str
     ticket_id: int | None
+
+
+class WorkflowResponse(BaseModel):
+    category: Category
+    answer: str
