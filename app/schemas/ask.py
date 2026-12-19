@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
@@ -7,3 +7,10 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
+    sourse_ids: list[int] = Field(description="id использованых документов")
+    needs_human_support: bool = Field(description="=Требуеться ли помощь поддержки")
+
+
+class AgentRequest(BaseModel):
+    question: str
+    thread_id: str

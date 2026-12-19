@@ -15,8 +15,8 @@ def search_from_chunks(db: Session, vector: list[float], top_k: int = 3):
     distance = Chunk.embedding.cosine_distance(vector)
     stmt = (
         select(Chunk.id, Chunk.content, distance)
-        .order_by(distance)
         .where(distance <= settings.MAX_DISTANCE)
+        .order_by(distance)
         .limit(top_k)
     )
     return db.execute(stmt).all()
