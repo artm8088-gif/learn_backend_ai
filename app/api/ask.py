@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.ai.agent import build_agent
 from app.ai.llm import get_llm
 from app.db.session import get_db
-from app.schemas.ask import AgentRequest, ChatRequest, ChatResponse
+from app.schemas.ask import AgentRequest, ChatRequest
 from app.services.chat import answer
 
 router = APIRouter()
@@ -38,4 +38,4 @@ def ask_agent(
         config={"configurable": {"thread_id": payload.thread_id}},
     )
 
-    return ChatResponse(answer=result["messages"][-1].text)
+    return result["structured_response"]

@@ -24,3 +24,11 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(
         Vector(dim=settings.EMBEDDING_DIMENSIONS)
     )
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_ticket"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[str]
+    description: Mapped[str]
