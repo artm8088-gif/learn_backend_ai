@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тест RAG стрима</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #f4f1ea;
+      color: #111;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: min(760px, 100%);
+      background: #fff;
+      border: 3px solid #111;
+      box-shadow: 8px 8px 0 #111;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      border: 3px solid #111;
+      font-size: 16px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      background: #fffbe6;
+    }
+    button {
+      padding: 12px 20px;
+      border: 3px solid #111;
+      background: #ffd43b;
+      color: #111;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #111;
+    }
+    button:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #111;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #444;
+    }
+    .output {
+      min-height: 180px;
+      padding: 16px;
+      border: 3px solid #111;
+      background: #fafafa;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Проверка /ask/stream</h1>
+
+    <div class="row">
+      <input id="question" type="text" value="как поменять пароль" placeholder="Введите вопрос..." />
+      <button id="send">Отправить</button>
+    </div>
+
+    <div class="status" id="status">Готово к запросу</div>
+    <div class="output" id="output"></div>
+  </main>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000/ask/stream";
+    const questionEl = document.getElementById("question");
+    const sendBtn = document.getElementById("send");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+
+    async function askStream() {
+      const question = questionEl.value.trim();
+      if (!question) return;
+
+      sendBtn.disabled = true;
+      outputEl.textContent = "";
+      statusEl.textContent = "Подключение к стриму...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+          },
+          body: JSON.stringify({ question }),
+        });
+
+        if (!res.ok || !res.body) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        statusEl.textContent = "Стрим идёт...";
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() ?? "";
+
+          for (const block of blocks) {
+            if (!block.trim()) continue;
+
+            let eventName = "message";
+            const dataLines = [];
+
+            for (const line of block.split("\n")) {
+              if (line.startsWith("event:")) {
+                eventName = line.slice(6).trim();
+              } else if (line.startsWith("data:")) {
+                const payload = line.slice(5);
+                dataLines.push(payload.startsWith(" ") ? payload.slice(1) : payload);
+              }
+            }
+
+            const text = dataLines.join("\n");
+            console.log("SSE:", eventName, JSON.stringify(text));
+
+            if (eventName === "done") {
+              statusEl.textContent = "Готово (done)";
+              continue;
+            }
+            if (eventName === "error") {
+              statusEl.textContent = "Ошибка в стриме";
+              outputEl.textContent += `\n[Ошибка]: ${text}`;
+              continue;
+            }
+
+            if (text) {
+              outputEl.textContent += text;
+            }
+          }
+        }
+
+        if (statusEl.textContent === "Стрим идёт...") {
+          statusEl.textContent = "Поток закрыт";
+        }
+      } catch (err) {
+        statusEl.textContent = "Ошибка запроса";
+        outputEl.textContent = String(err);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener("click", askStream);
+    questionEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") askStream();
+    });
+  </script>
+</body>
+</html>
